@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Home Base</string>
+    <string name="widget_description">Bins, what\'s due and the shopping list</string>
+    <string name="listener_label">Home Base email reader</string>
+</resources>

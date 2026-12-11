@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+build/
+**/build/
+.kotlin/
+
+# Machine-specific (SDK path etc.)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Built apps
+*.apk
+*.aab
+
+# Signing keys
+*.jks
+*.keystore

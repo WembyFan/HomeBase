@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -16,12 +18,27 @@ android {
         versionName = "1.3.0"
     }
 
+    // The release key and its passwords live in signing/, which git ignores.
+    val signing = rootProject.file("signing")
+    val keystore = signing.resolve("keystore.properties").takeIf { it.exists() }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = signing.resolve(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Kept unminified: JavaMail finds its IMAP provider by reflection, and this avoids keep-rule surprises.
             isMinifyEnabled = false
-            // Signed with the debug key: fine for installing on your own phone.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the signing folder the release APK is left unsigned rather than signed with a throwaway key.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {

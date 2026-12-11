@@ -34,9 +34,18 @@ Needs JDK 17+ and the Android SDK.
 ./gradlew test assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/app-release.apk`. Release builds are signed with the debug key, which is fine for installing on your own phone.
+The APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
 The unit tests cover:
 - Dates, bins, chores and totals.
 - The email classifier, embedded order and invoice details, and billing-cycle detection.
 - An inbox scan against a local test IMAP server (GreenMail).
+
+## Signing
+Release builds are signed with the key in the `signing/` folder, which git ignores:
+- `signing/homebase-release.jks`: the signing key (key name `homebase`).
+- `signing/keystore.properties`: where the key is and its passwords (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
+
+Without the folder the build still works, but the APK comes out unsigned and won't install.
+
+Back the `signing` folder up somewhere safe, like OneDrive or a USB stick. Android only installs updates signed with the same key, so if it's lost you'd have to uninstall, which wipes the app's data unless you export a backup first. On a new PC, copy the folder into the repo and release builds are signed exactly as before. Bump `versionCode` and `versionName` in `app/build.gradle.kts` for each release.

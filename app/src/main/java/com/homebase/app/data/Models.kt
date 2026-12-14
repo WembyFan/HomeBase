@@ -211,5 +211,9 @@ data class Settings(
     val gmailAddress: String = "",
     val scanDaily: Boolean = false,
     val lastScan: LocalDate? = null,
+    /** Last day Gmail accepted the app password. */
+    val gmailOkOn: LocalDate? = null,
+    /** Day Gmail started refusing the app password; cleared when it works again. */
+    val gmailRejectedOn: LocalDate? = null,
     val setupHidden: Boolean = false,
 )

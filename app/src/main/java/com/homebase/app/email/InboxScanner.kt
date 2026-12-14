@@ -37,7 +37,8 @@ object InboxScanner {
 
     data class Server(val host: String = "imap.gmail.com", val port: Int = 993, val ssl: Boolean = true)
 
-    class ScanError(message: String) : Exception(message)
+    /** [rejected]: Gmail refused the address and app password, as opposed to a connection problem. */
+    class ScanError(message: String, val rejected: Boolean = false) : Exception(message)
 
     data class Mail(val key: String, val email: EmailClassifier.Email)
 
@@ -52,6 +53,12 @@ object InboxScanner {
     )
 
     private val MAY_HAVE_MARKUP = Regex("""\border\b|purchase|shipment|deliver|parcel|package""", RegexOption.IGNORE_CASE)
+
+    /** Logs in and straight out again, to prove the address and app password work. */
+    fun check(address: String, appPassword: String, server: Server = Server()) {
+        val store = connect(address, appPassword, server)
+        runCatching { store.close() }
+    }
 
     /** Fetches emails received since [since], newest [limit] only, oldest first. */
     fun fetch(address: String, appPassword: String, since: LocalDate, server: Server = Server(), limit: Int = 500): List<Mail> {
@@ -83,7 +90,7 @@ object InboxScanner {
         try {
             store.connect(server.host, server.port, address, appPassword)
         } catch (e: AuthenticationFailedException) {
-            throw ScanError("Gmail didn't accept that address and app password. Check them in Settings: the app password is the 16 letters Google showed you, not your normal password.")
+            throw ScanError("Gmail didn't accept that address and app password. The app password is the 16 letters Google showed you, not your normal password.", rejected = true)
         } catch (e: Exception) {
             throw ScanError("Couldn't reach Gmail: ${e.message ?: e.javaClass.simpleName}. Check your connection and try again.")
         }

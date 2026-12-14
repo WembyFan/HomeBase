@@ -18,7 +18,7 @@ An Android app for day-to-day home admin: what's on today, money going out, food
 2. Open Home Base and allow notifications.
 3. Settings › Weather: pick your town.
 4. Settings › Email notifications › Give access. If the switch is greyed out ("Restricted setting"), go to phone Settings › Apps › Home Base › ⋮ › Allow restricted settings, then try again. Android does this for apps installed from a file.
-5. Optional: Settings › Gmail inbox scan. Create an app password at https://myaccount.google.com/apppasswords (needs 2-Step Verification), enter it with your Gmail address, then tap Scan now.
+5. Optional: Settings › Gmail inbox scan. Create an app password at https://myaccount.google.com/apppasswords (needs 2-Step Verification), enter it with your Gmail address and tap Save. Save checks the login straight away and shows "✓ Connected", and the app notifies you if Gmail later stops accepting the password. Then tap Scan now.
 6. Optional: long-press your home screen › Widgets › Home Base.
 
 ## Privacy

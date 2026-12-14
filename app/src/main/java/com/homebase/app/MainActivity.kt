@@ -12,15 +12,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +39,15 @@ import com.homebase.app.ui.ShareSheet
 import com.homebase.app.ui.TodayScreen
 
 class MainActivity : ComponentActivity() {
+
+    private data class Tab(val id: String, val label: String, val icon: Int)
+
+    private val tabs = listOf(
+        Tab("today", "Today", R.drawable.ic_today),
+        Tab("money", "Money", R.drawable.ic_money),
+        Tab("food", "Food", R.drawable.ic_food),
+        Tab("home", "Home", R.drawable.ic_house),
+    )
 
     private var tab by mutableStateOf("today")
     private var settingsOpen by mutableStateOf(false)
@@ -56,13 +70,18 @@ class MainActivity : ComponentActivity() {
                 if (settingsOpen) {
                     SettingsScreen(data, onClose = { settingsOpen = false })
                 } else {
-                    Scaffold(bottomBar = { BottomBar() }) { pad ->
-                        Box(Modifier.fillMaxSize().padding(pad)) {
-                            when (tab) {
-                                "money" -> MoneyScreen(data)
-                                "food" -> FoodScreen(data)
-                                "home" -> HomeScreen(data)
-                                else -> TodayScreen(data, openSettings = { settingsOpen = true }, openTab = { tab = it })
+                    val pager = rememberPagerState(initialPage = tabs.indexOfFirst { it.id == tab }.coerceAtLeast(0)) { tabs.size }
+                    LaunchedEffect(tab) { pager.animateScrollToPage(tabs.indexOfFirst { it.id == tab }.coerceAtLeast(0)) }
+                    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { tab = tabs[it].id } }
+                    Scaffold(bottomBar = { BottomBar(pager) }) { pad ->
+                        HorizontalPager(pager, Modifier.fillMaxSize().padding(pad)) { page ->
+                            Box(Modifier.fillMaxSize()) {
+                                when (tabs[page].id) {
+                                    "money" -> MoneyScreen(data)
+                                    "food" -> FoodScreen(data)
+                                    "home" -> HomeScreen(data)
+                                    else -> TodayScreen(data, openSettings = { settingsOpen = true }, openTab = { tab = it })
+                                }
                             }
                         }
                     }
@@ -73,19 +92,14 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun BottomBar() {
+    private fun BottomBar(pager: PagerState) {
         NavigationBar {
-            listOf(
-                Triple("today", "Today", R.drawable.ic_today),
-                Triple("money", "Money", R.drawable.ic_money),
-                Triple("food", "Food", R.drawable.ic_food),
-                Triple("home", "Home", R.drawable.ic_house),
-            ).forEach { (id, label, icon) ->
+            tabs.forEachIndexed { i, t ->
                 NavigationBarItem(
-                    selected = tab == id,
-                    onClick = { tab = id },
-                    icon = { Icon(painterResource(icon), contentDescription = null) },
-                    label = { Text(label) },
+                    selected = pager.targetPage == i,
+                    onClick = { tab = t.id },
+                    icon = { Icon(painterResource(t.icon), contentDescription = null) },
+                    label = { Text(t.label) },
                 )
             }
         }
@@ -98,7 +112,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent ?: return
-        intent.getStringExtra(EXTRA_TAB)?.let { tab = it; settingsOpen = false }
+        when (val target = intent.getStringExtra(EXTRA_TAB)) {
+            null -> {}
+            SETTINGS -> settingsOpen = true
+            else -> { tab = target; settingsOpen = false }
+        }
         if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) shared = SharedText(intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(), text)
@@ -120,5 +138,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
+        const val SETTINGS = "settings"
     }
 }

@@ -7,6 +7,8 @@ import com.icegreen.greenmail.util.GreenMail
 import com.icegreen.greenmail.util.ServerSetupTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,6 +56,15 @@ class InboxScannerTest {
         }
         m.saveChanges()
         mail.getManagers().imapHostManager.getInbox(mail.getManagers().userManager.getUser(user)).store(m)
+    }
+
+    @Test
+    fun loginCheckTellsARefusedPasswordFromAMissingServer() {
+        val server = InboxScanner.Server(host = "127.0.0.1", port = ServerSetupTest.IMAP.port, ssl = false)
+        InboxScanner.check(user, pass, server)
+        assertTrue(assertThrows(InboxScanner.ScanError::class.java) { InboxScanner.check(user, "wrongwrongwrong", server) }.rejected)
+        mail.stop()
+        assertFalse(assertThrows(InboxScanner.ScanError::class.java) { InboxScanner.check(user, pass, server) }.rejected)
     }
 
     @Test

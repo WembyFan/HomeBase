@@ -21,6 +21,7 @@ object Notify {
     private const val ID_MORNING = 1
     private const val ID_BINS = 2
     private const val ID_EMAIL = 3
+    private const val ID_GMAIL = 4
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -111,6 +112,18 @@ object Notify {
                 .setContentTitle("Found $count thing${if (count == 1) "" else "s"} in your inbox")
                 .setContentText("Bills, subscriptions or renewals to review")
                 .setContentIntent(open(context, "today"))
+                .setAutoCancel(true),
+        )
+    }
+
+    fun gmailRejected(context: Context) {
+        post(
+            context, ID_GMAIL,
+            NotificationCompat.Builder(context, CH_REMINDERS)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("Gmail scan stopped")
+                .setContentText("Gmail no longer accepts the app password. Tap to add a new one.")
+                .setContentIntent(open(context, MainActivity.SETTINGS))
                 .setAutoCancel(true),
         )
     }

@@ -184,6 +184,25 @@ fun SettingsScreen(data: HomeData, onClose: () -> Unit) {
 }
 
 @Composable
+private fun GmailStatus(data: HomeData) {
+    val s = data.settings
+    val today = LocalDate.now()
+    val lastScanned = s.lastScan?.let { "last scanned ${it.friendly(today).removePrefix("on ")}" }
+    when {
+        s.gmailRejectedOn != null -> Text(
+            if (s.gmailOkOn == null) "Gmail didn't accept that address and app password. The app password is the 16 letters Google showed you, not your normal password."
+            else "Gmail stopped accepting the app password ${s.gmailRejectedOn.friendly(today).removePrefix("on ")}. Make a new one and save it above.",
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+        )
+        s.gmailOkOn != null -> Text(
+            listOfNotNull("✓ Connected to ${s.gmailAddress}", lastScanned).joinToString(" · "),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium,
+        )
+        lastScanned != null -> Hint(lastScanned.replaceFirstChar { it.uppercase() } + ".")
+    }
+}
+
+@Composable
 private fun GmailCard(data: HomeData) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -191,7 +210,7 @@ private fun GmailCard(data: HomeData) {
     var address by remember { mutableStateOf(s.gmailAddress) }
     var password by remember { mutableStateOf("") }
     var hasPassword by remember { mutableStateOf(Secrets.has(ctx, Secrets.GMAIL_APP_PASSWORD)) }
-    var scanning by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var showLog by remember { mutableStateOf(false) }
 
@@ -215,13 +234,27 @@ private fun GmailCard(data: HomeData) {
                     password = ""
                     hasPassword = true
                 }
-                result = "Saved."
-            }, enabled = address.contains("@")) { Text("Save") }
+                if (!hasPassword) {
+                    result = "Saved."
+                    return@FilledTonalButton
+                }
+                busy = true
+                result = "Saved. Checking with Gmail…"
+                scope.launch {
+                    result = try {
+                        ScanWorker.checkLogin(ctx)
+                        null
+                    } catch (e: InboxScanner.ScanError) {
+                        e.message.takeUnless { e.rejected }
+                    }
+                    busy = false
+                }
+            }, enabled = !busy && address.contains("@")) { Text("Save") }
             if (hasPassword) {
                 TextButton(onClick = {
                     Secrets.put(ctx, Secrets.GMAIL_APP_PASSWORD, null)
                     hasPassword = false
-                    edit { d -> d.copy(settings = d.settings.copy(scanDaily = false)) }
+                    edit { d -> d.copy(settings = d.settings.copy(scanDaily = false, gmailOkOn = null, gmailRejectedOn = null)) }
                     ScanWorker.schedule(ctx, false)
                     result = "App password removed from this phone."
                 }) { Text("Forget password") }
@@ -230,27 +263,27 @@ private fun GmailCard(data: HomeData) {
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalButton(onClick = {
-                scanning = true
+                busy = true
                 result = "Scanning… the first scan can take a minute."
                 scope.launch {
                     result = try {
                         val n = ScanWorker.scan(ctx)
                         if (n == 0) "Done. Nothing new found." else "Done. Found $n thing${if (n == 1) "" else "s"}: see Today."
                     } catch (e: InboxScanner.ScanError) {
-                        e.message
+                        e.message.takeUnless { e.rejected }
                     } catch (e: Exception) {
                         "Scan failed: ${e.message ?: e.javaClass.simpleName}"
                     }
-                    scanning = false
+                    busy = false
                 }
-            }, enabled = !scanning && hasPassword && s.gmailAddress.isNotBlank()) { Text("Scan now") }
-            if (scanning) {
+            }, enabled = !busy && hasPassword && s.gmailAddress.isNotBlank()) { Text("Scan now") }
+            if (busy) {
                 Spacer(Modifier.width(12.dp))
                 CircularProgressIndicator(Modifier.width(24.dp).height(24.dp), strokeWidth = 3.dp)
             }
         }
         result?.let { Hint(it) }
-        s.lastScan?.let { Hint("Last scanned ${it.friendly(LocalDate.now()).removePrefix("on ")}.") }
+        GmailStatus(data)
         if (data.scanLog.isNotEmpty()) {
             TextButton(onClick = { showLog = true }) { Text("What the scan checked (${data.scanLog.size})") }
         }
